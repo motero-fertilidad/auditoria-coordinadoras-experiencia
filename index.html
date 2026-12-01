@@ -1704,6 +1704,7 @@ function mesActualStr() {
 const MESES_CERRADOS_MANUAL = new Set([
   '2026-09', // cerrado a petición de Maria Paula el 30-sep-2026
   '2026-10', // cerrado a petición de Maria Paula el 31-oct-2026
+  '2026-11', // cerrado a petición de Maria Paula el 1-dic-2026
 ]);
 function esMesCerrado(mesStr) {
   if (!mesStr) return false;
@@ -4741,6 +4742,14 @@ function notaKey(tabla, paciente, fecha, concepto) {
 }
 
 function guardarNota(key, valor) {
+  // Candado extra: aunque el campo ya estuviera dibujado, no se guarda ninguna
+  // nota de un mes cerrado (la llave trae la fecha del registro en la 3ª parte).
+  const _f = String(key || '').split('|')[2] || '';
+  const _m = /^\d{4}-\d{2}/.test(_f) ? _f.slice(0, 7) : null;
+  if (_m && esMesCerrado(_m)) {
+    alert('Este mes (' + _m + ') ya está cerrado: no se pueden agregar ni editar notas.');
+    return;
+  }
   const notas = getNotas();
   if (valor && valor.trim()) notas[key] = valor;
   else delete notas[key];
