@@ -1658,6 +1658,38 @@ function poblarFiltroPeriodo() {
   selMes.style.display = '';
 }
 
+// Arma la vista "Todos los meses": meses cerrados desde sus snapshots + el mes en
+// vivo desde el Excel. Las filas del Excel de un mes que ya tiene snapshot se
+// ignoran (así no se duplican si el Excel trae meses viejos); el snapshot manda.
+// Solo crea arreglos nuevos: los snapshots y el estado en vivo no se tocan.
+function aplicarTodosLosMeses() {
+  const mesVivo = mesDeDatosEnVivo();
+  if (!mesVivo) return;
+  const meses = buildMonthlyDatasets();
+  const mesesSnap = Object.keys(meses).filter(m => m < mesVivo && (meses[m].citas.length || meses[m].cargos.length || meses[m].sheetIT.length)).sort();
+  if (!mesesSnap.length) return;
+  const snapSet = new Set(mesesSnap);
+  const mesDe = (v) => { const f = fechaYMD(v); return f ? f.slice(0, 7) : null; };
+  // Pláticas que un snapshot cerrado ya trae (ej. las del 5-nov dentro del snapshot de
+  // octubre) también vienen en el Excel en vivo: se cuentan una sola vez, la del snapshot.
+  const kPl = (r) => rowKeyDedup('citas', r['Apellidos, Nombre'], fechaYMD(r['Fecha']), r['Concepto']);
+  const platicasSnap = new Set();
+  mesesSnap.forEach(m => meses[m].citas.forEach(r => { if (isPlatica(r['Concepto'])) platicasSnap.add(kPl(r)); }));
+  const vivoCitas = (liveStateBackup.citas || []).filter(r => !snapSet.has(mesDe(r['Fecha'])) && !(isPlatica(r['Concepto']) && platicasSnap.has(kPl(r))));
+  const vivoCargos = (liveStateBackup.cargos || []).filter(r => !snapSet.has(mesDe(r['F. Cargo'])));
+  const vivoIT = (liveStateBackup.sheetIT || []).filter(r => !snapSet.has(mesDe(r['dia_cita'])));
+  const citas = []; const cargos = []; const it = [];
+  mesesSnap.forEach(m => { meses[m].citas.forEach(r => citas.push(r)); meses[m].cargos.forEach(r => cargos.push(r)); meses[m].sheetIT.forEach(r => it.push(r)); });
+  vivoCitas.forEach(r => citas.push(r)); vivoCargos.forEach(r => cargos.push(r)); vivoIT.forEach(r => it.push(r));
+  state.citas = citas;
+  state.citas_gdl = citas.filter(r => r.__ciudad__ === 'GDL');
+  state.citas_cdmx = citas.filter(r => r.__ciudad__ === 'CDMX');
+  state.citas_met = citas.filter(r => r.__ciudad__ === 'MET');
+  state.cargos = cargos;
+  state.sheetIT = it;
+  state.experiencia = it;
+}
+
 function aplicarFiltroPeriodo() {
   const selAnio = document.getElementById('filtro-anio');
   const selMes = document.getElementById('filtro-mes');
@@ -1678,6 +1710,10 @@ function aplicarFiltroPeriodo() {
       state.sheetIT = liveStateBackup.sheetIT;
       state.experiencia = liveStateBackup.experiencia;
       state.citas = liveStateBackup.citas;
+      // "Todos los meses" (sin mes elegido): suma los meses cerrados guardados en
+      // el historial (snapshots, tal cual se guardaron) + el mes en vivo del
+      // Excel. No modifica ningún dato guardado: solo arma listas nuevas.
+      if (!mesSeleccionado) { try { aplicarTodosLosMeses(); } catch (e) { console.warn('Todos los meses', e); } }
     }
     // renderAll() vuelve a llamar updateWeekBadge() con los datos en vivo,
     // así que el badge queda correcto solo. Después quitamos el estilo
@@ -3402,9 +3438,12 @@ const EVOL_MES_INICIO = '2026-06';
 // desincronizada de las demás pestañas, que sí siguen leyendo `state` en
 // vivo sin importar la fecha.
 function mesDeDatosEnVivo() {
-  if (!state || !state.citas || !state.citas.length) return null;
+  // Siempre se mide sobre los datos EN VIVO del Excel (el respaldo), no sobre lo
+  // que el filtro de mes esté mostrando en este momento.
+  const fuente = (liveStateBackup && liveStateBackup.citas && liveStateBackup.citas.length) ? liveStateBackup.citas : (state && state.citas);
+  if (!fuente || !fuente.length) return null;
   let max = null;
-  state.citas.forEach(r => {
+  fuente.forEach(r => {
     // Las pláticas de resultados agendadas a futuro (mes siguiente) no definen
     // el mes en vivo: solo sirven para marcar como cumplida a la paciente.
     if (isPlatica(r['Concepto'])) return;
@@ -3455,10 +3494,13 @@ function computeEvolucionMensual() {
   mesesOrdenados.forEach(m => {
     const d = meses[m];
     const esMesActual = (m === mesEnVivo);
-    const citasMes = esMesActual ? state.citas : d.citas;
-    const sheetITMes = esMesActual ? state.sheetIT : d.sheetIT;
-    const cargosMes = esMesActual ? state.cargos : d.cargos;
-    const citasParaAdmin = esMesActual ? state.citas : citasTodas;
+    // El mes en vivo sale SIEMPRE del Excel cargado (respaldo), no de lo que el
+    // filtro de mes esté mostrando, para que Evolución no cambie al filtrar.
+    const vivo = liveStateBackup || state;
+    const citasMes = esMesActual ? vivo.citas : d.citas;
+    const sheetITMes = esMesActual ? vivo.sheetIT : d.sheetIT;
+    const cargosMes = esMesActual ? vivo.cargos : d.cargos;
+    const citasParaAdmin = esMesActual ? vivo.citas : citasTodas;
     data.platica[m] = platicaPorCoordDeMes(citasMes);
     const platicaUnaPasada = computePlatica(citasMes, null);
     platicaTotalPorMes[m] = { num: platicaUnaPasada.cumplidas, total: platicaUnaPasada.totalParaPct };
