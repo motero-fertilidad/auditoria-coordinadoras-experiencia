@@ -1529,6 +1529,7 @@ function loadFile(input, type) {
       const cdmx = state.citas_cdmx || [];
       const met = state.citas_met || [];
       state.citas = [...gdl, ...cdmx, ...met];
+      aplicarPlaticasManuales();
       updateWeekBadge(state.citas);
     }
     // Experiencia file = use as sheetIT
@@ -1544,6 +1545,37 @@ function loadFile(input, type) {
   };
   if (ext === 'xlsx' || ext === 'xls') reader.readAsBinaryString(file);
   else reader.readAsText(file, 'UTF-8');
+}
+
+
+// Pláticas de resultados YA AGENDADAS en Vrepro para fechas posteriores al corte
+// del export de citas (el export termina el 30-nov, estas son de diciembre) y por
+// eso no vienen en datos.xlsx. Se agregan aquí a mano para que el paciente no salga
+// como "sin plática". Si el export ya trae la cita de ese paciente, no se duplica.
+const PLATICAS_AGENDADAS_MANUAL = [
+  { paciente: 'Carrillo Sedeño, Areli', fecha: '2026-12-01', hora: '12:30', ciudad: 'CDMX', profesional: 'Giovanni López Salamanca', delegacion: 'FERTILIDAD INTEGRAL Ciudad de México' },
+  { paciente: 'Garcés Torres, Mercedes', fecha: '2026-12-07', hora: '12:00', ciudad: 'GDL', profesional: 'Diana Duran', delegacion: 'FERTILIDAD INTEGRAL Guadalajara' },
+];
+function aplicarPlaticasManuales() {
+  const extras = [];
+  PLATICAS_AGENDADAS_MANUAL.forEach(p => {
+    const yaEsta = (state.citas || []).some(r => isPlatica(r['Concepto']) &&
+      normName(r['Apellidos, Nombre']) === normName(p.paciente) && fmtDate(r['Fecha']) === p.fecha);
+    if (yaEsta) return;
+    const [hh, mm] = p.hora.split(':').map(Number);
+    const fin = new Date(1899, 11, 30, hh, mm + 15, 0);
+    extras.push({ 'Ale.': '', 'Fecha': new Date(p.fecha + 'T00:00:00-06:00'), 'Hora': new Date(1899, 11, 30, hh, mm, 0), 'H. Fin': fin,
+      'S. Espe.': '', 'H. Term.': '', 'NHC': '', 'Apellidos, Nombre': p.paciente, 'Sala': '', 'Estado': 'Citado', 'Teléfono': '',
+      'Concepto': 'Plática de resultados (15)', 'Grupo de conceptos': 'Seguimiento', 'Obs.': '', 'Ord. Fact': '', 'Saldo': '0,00',
+      'Saldo pareja': '0,00', 'Profesional': p.profesional, 'Profesional Historia': p.profesional, 'Entidad (EPS)': p.ciudad,
+      'Espera': 0, 'Consulta': 0, 'Total': 0, 'Usuario Crea': '', 'Delegación': p.delegacion, '__ciudad__': p.ciudad });
+  });
+  if (!extras.length) return;
+  extras.forEach(r => {
+    const k = r.__ciudad__ === 'GDL' ? 'citas_gdl' : r.__ciudad__ === 'MET' ? 'citas_met' : 'citas_cdmx';
+    state[k] = [...(state[k] || []), r];
+  });
+  state.citas = [...(state.citas_gdl || []), ...(state.citas_cdmx || []), ...(state.citas_met || [])];
 }
 
 function updateWeekBadge(rows) {
@@ -4617,6 +4649,7 @@ async function autoLoadFromGitHub() {
     });
 
     state.citas = [...(state.citas_gdl||[]), ...(state.citas_cdmx||[]), ...(state.citas_met||[])];
+    aplicarPlaticasManuales();
 
     if (state.citas.length > 0) updateWeekBadge(state.citas);
     else document.getElementById('week-badge').textContent = 'Sin datos';
