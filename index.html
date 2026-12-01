@@ -2053,6 +2053,8 @@ function computeAddonsList(cargos, citas) {
   addons.forEach(a => {
     // Excepción manual (a petición): el Genevity de Mach, Julie (20-nov-2026) es de Eva.
     if (normName(a.paciente) === normName('Mach, Julie') && a.fecha === '2026-11-20') { a.coord = 'Eva'; return; }
+    // Excepción manual (a petición): Laffer semen congelado de Villegas Vargas, Paulina (6-nov-2026) es de Ana.
+    if (normName(a.paciente) === normName('Villegas Vargas, Paulina') && a.fecha === '2026-11-06' && /semen congelado/i.test(a.addon)) { a.coord = 'Ana'; return; }
     // 1) Profesional Historia del cargo → mapa de doctores de CUALQUIER ciudad
     //    (no depende del campo "Entidad", que a veces no coincide con la sede
     //    real de la doctora y provocaba caer al fallback de Usuario Alta).
