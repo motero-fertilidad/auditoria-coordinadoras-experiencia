@@ -3240,6 +3240,7 @@ function buildMonthlyDatasets() {
   // cargos/citas reales distintos; los snapshots anteriores mantienen la regla
   // vieja (sus números ya están cerrados y no deben cambiar).
   const citasSeen = new Map();
+  const citasInfo = new Map();
   const cargosSeen = new Map();
   const expSeen = new Map();
   const meses = {};
@@ -3250,6 +3251,7 @@ function buildMonthlyDatasets() {
   historial.forEach((snap, snapIdx) => {
     const s = snap.state || {};
     const permiteDupMismoSnap = String(snap.fecha_guardado || '') >= '2026-11-01';
+    const snapNuevo = String(snap.fecha_guardado || '') >= '2026-12-01';
     const yaVisto = (map, key) => map.has(key) && !(permiteDupMismoSnap && map.get(key) === snapIdx);
     const citas = [...(s.citas_gdl||[]), ...(s.citas_cdmx||[]), ...(s.citas_met||[])];
     // Pláticas de resultados agendadas para un mes POSTERIOR al que cubre el
@@ -3266,10 +3268,19 @@ function buildMonthlyDatasets() {
       const m = fechaYMD(r['Fecha']);
       if (!m) return;
       const key = rowKeyDedup('citas', r['Apellidos, Nombre'], m, r['Concepto']);
-      if (yaVisto(citasSeen, key)) return;
-      citasSeen.set(key, snapIdx);
       let mesFila = m.slice(0,7);
       if (mesBaseSnap && isPlatica(r['Concepto']) && mesFila > mesBaseSnap) mesFila = mesBaseSnap;
+      // MESES CERRADOS NO CAMBIAN: una plática citada en el mes siguiente que el
+      // snapshot del mes anterior ya contó en SU mes (ej. plática del 5-nov dentro
+      // del snapshot de octubre) NO se le quita a ese mes cuando se carga un
+      // snapshot más nuevo que la trae como parte del mes siguiente. Desde el
+      // snapshot guardado el 1-dic-2026 en adelante, la misma fila puede contar
+      // una vez en cada mes distinto; dentro del mismo mes se sigue deduplicando.
+      const prevInfo = citasInfo.get(key);
+      const cruzaMes = prevInfo && prevInfo.mes !== mesFila && (prevInfo.nuevo || snapNuevo);
+      if (!cruzaMes && yaVisto(citasSeen, key)) return;
+      citasSeen.set(key, snapIdx);
+      citasInfo.set(key, { mes: mesFila, nuevo: snapNuevo });
       ensureMes(mesFila).citas.push(r);
     });
     (s.cargos||[]).forEach(r => {
