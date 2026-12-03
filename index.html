@@ -2124,6 +2124,8 @@ function computeAddonsList(cargos, citas) {
     if (normName(a.paciente) === normName('Mach, Julie') && a.fecha === '2026-11-20') { a.coord = 'Eva'; return; }
     // Excepción manual (a petición): Laffer semen congelado de Villegas Vargas, Paulina (6-nov-2026) es de Ana.
     if (normName(a.paciente) === normName('Villegas Vargas, Paulina') && a.fecha === '2026-11-06' && /semen congelado/i.test(a.addon)) { a.coord = 'Ana'; return; }
+    // Excepción manual (a petición): almacenamiento 5 años de Sanchez Laurent, Leslie Joceline (25-nov-2026) es de Emilia.
+    if (normName(a.paciente) === normName('Sanchez Laurent, Leslie Joceline') && a.fecha === '2026-11-25' && /almacenamiento/i.test(a.addon)) { a.coord = 'Emilia'; return; }
     // 1) Profesional Historia del cargo → mapa de doctores de CUALQUIER ciudad
     //    (no depende del campo "Entidad", que a veces no coincide con la sede
     //    real de la doctora y provocaba caer al fallback de Usuario Alta).
@@ -2158,8 +2160,23 @@ function computeAddonsList(cargos, citas) {
     }));
   }
 
+  // Inyectar en noviembre (a petición) almacenamientos de 5 años de Emilia
+  // que cuentan como de noviembre: solo cuando este conjunto de cargos trae noviembre.
+  if (rows.some(r => String(fmtDate(r['F. Cargo'])).startsWith('2026-11'))) {
+    ADDONS_AGREGADOS_NOV.forEach(m => addons.push({
+      fecha: '2026-11-09', paciente: m.paciente, ciudad: 'GDL', addon: m.addon,
+      cat: 'Almacenamiento 5 años', monto: m.monto, coord: 'Emilia'
+    }));
+  }
+
   return addons;
 }
+
+// Almacenamientos de 5 años que la usuaria pidió contar en noviembre con Emilia.
+const ADDONS_AGREGADOS_NOV = [
+  { paciente: 'Sanchez Romero, Daniela Monserrat', addon: 'Almacenamiento de gametos 5 años', monto: 20000 },
+  { paciente: 'Garcia Ramirez, Angelica Jacqueline', addon: 'Almacenamiento de gametos 5 años', monto: 20000 },
+];
 
 // Add-ons de septiembre que la usuaria pidió contar en octubre, con Jacqueline
 // (Bustos Jimenez, Leslie: Ovodonor Traslado y Ovodonor fresco, cargados el
