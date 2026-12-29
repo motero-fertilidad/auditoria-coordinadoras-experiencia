@@ -1123,7 +1123,7 @@ const ADDON_DONACION = [
   // "Donante en fresco ovodonors - 0781" (Beatriz Pedro-Viejo, dic-2026).
   'donante en fresco', 'donantes en fresco', 'donante en congelado',
   // Congelado Banco FI (ej. "Congelado Banco FI 0078").
-  'congelado banco fi',
+  'congelado banco fi', 'banco fi congelado',
   // Genevity congelado (VIGFUS) y Genevity traslado -- Julie Mach, 20-nov-2026.
   // Ovodonor (traslado y fresco) -- se cuentan como add-on de Donación.
   // En los cargos aparecen como "Ovodonors en fresco 00xx" y "Viaticos
@@ -2010,7 +2010,8 @@ function computeAddonsList(cargos, citas) {
     // Helper para push con profHist incluido
     const push = (obj) => addons.push({...obj, _profHist: profHist, _usuarioAlta: usuarioAlta});
 
-    if (ADDON_DONACION.some(k=>combined.includes(k))) {
+    const combinedSp = combined.replace(/\s+/g, ' '); // "Banco Fi  congelado" (doble espacio)
+    if (ADDON_DONACION.some(k=>combinedSp.includes(k))) {
       push({fecha,paciente:name,ciudad:c,addon:r['Nombre Prod.']||r['Concepto'],cat:'Donación de gametos',monto,coord:null});
     } else if (ADDON_VITRI.some(k=>combined.includes(k))) {
       const pname = normName(name);
@@ -2130,6 +2131,8 @@ function computeAddonsList(cargos, citas) {
     if (normName(a.paciente) === normName('Villegas Vargas, Paulina') && a.fecha === '2026-11-06' && /semen congelado/i.test(a.addon)) { a.coord = 'Ana'; return; }
     // Excepción manual (a petición): almacenamiento 5 años de Sanchez Laurent, Leslie Joceline (25-nov-2026) es de Emilia.
     if (normName(a.paciente) === normName('Sanchez Laurent, Leslie Joceline') && a.fecha === '2026-11-25' && /almacenamiento/i.test(a.addon)) { a.coord = 'Emilia'; return; }
+    // Excepción manual (a petición): esperma "Banco Fi congelado 0049" de Caballero Arrona, Maria Fernanda (4-dic-2026) es de Ana.
+    if (normName(a.paciente) === normName('Caballero Arrona, Maria Fernanda') && /banco fi/i.test(a.addon)) { a.coord = 'Ana'; return; }
     // 1) Profesional Historia del cargo → mapa de doctores de CUALQUIER ciudad
     //    (no depende del campo "Entidad", que a veces no coincide con la sede
     //    real de la doctora y provocaba caer al fallback de Usuario Alta).
