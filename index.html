@@ -2133,6 +2133,8 @@ function computeAddonsList(cargos, citas) {
     if (normName(a.paciente) === normName('Sanchez Laurent, Leslie Joceline') && a.fecha === '2026-11-25' && /almacenamiento/i.test(a.addon)) { a.coord = 'Emilia'; return; }
     // Excepción manual (a petición): esperma "Banco Fi congelado 0049" de Caballero Arrona, Maria Fernanda (4-dic-2026) es de Ana.
     if (normName(a.paciente) === normName('Caballero Arrona, Maria Fernanda') && /banco fi/i.test(a.addon)) { a.coord = 'Ana'; return; }
+    // Excepción manual (a petición): esperma "Banco Fi congelado 0085" de Robles Mendez y Tovar, Citlaly (10-dic-2026) es de Eva.
+    if (normName(a.paciente) === normName('Robles Mendez y Tovar, Citlaly') && /banco fi/i.test(a.addon)) { a.coord = 'Eva'; return; }
     // 1) Profesional Historia del cargo → mapa de doctores de CUALQUIER ciudad
     //    (no depende del campo "Entidad", que a veces no coincide con la sede
     //    real de la doctora y provocaba caer al fallback de Usuario Alta).
